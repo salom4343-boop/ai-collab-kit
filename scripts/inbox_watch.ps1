@@ -27,6 +27,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $LineRegex = '^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\]\[([^\]]+?)→([^\]]+)\]\[(요청|확인|급함|결과|공유)\]\s*(.*)$'
+# 번호 양식: [날짜] #MMDD-번호 [태그] 보낸이→받는이 | 할 일 | 경로 | 기한 | 검수자  (날짜 생략 가능)
+$LineRegex2 = '^(?:\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\]\s*)?#\d{4}-\d+\s*\[(요청|확인|급함|결과|공유|받음)\]\s*([^|→]+?)\s*→\s*([^|]+?)\s*(?:\|.*)?$'
 
 # ---------- 설정 ----------
 $cfg = Get-Content -Raw -Encoding UTF8 $ConfigPath | ConvertFrom-Json
@@ -121,21 +123,25 @@ function Invoke-Cycle {
 
     foreach ($line in (Get-Content -Encoding UTF8 $file)) {
       $m = [regex]::Match($line.Trim(), $LineRegex)
-      if (-not $m.Success) { continue }
+      if ($m.Success) { $dt = $m.Groups[1].Value; $toList = $m.Groups[3].Value; $tag = $m.Groups[4].Value }
+      else {
+        $m = [regex]::Match($line.Trim(), $LineRegex2)
+        if (-not $m.Success) { continue }
+        $dt = $m.Groups[1].Value; $tag = $m.Groups[2].Value; $toList = $m.Groups[4].Value
+      }
       $h = Get-LineHash $line
       if ($state.ContainsKey($h) -and $state[$h].st -ne 'retry') { continue }
 
-      $when = [datetime]::ParseExact($m.Groups[1].Value, 'yyyy-MM-dd HH:mm', $null)
-      $tag = $m.Groups[4].Value
+      $when = if ($dt) { [datetime]::ParseExact($dt, 'yyyy-MM-dd HH:mm', $null) } else { Get-Date }
       $now = Get-Date -Format 'yyyy-MM-dd HH:mm'
       $changed = $true
 
       if ($firstRun)        { $state[$h] = @{ t = $now; st = 'baseline' }; continue }
       if ($when -lt $cutoff) { $state[$h] = @{ t = $now; st = 'stale' }; Write-Log "오래된 줄 건너뜀: $line"; continue }
-      if ($cfg.LogOnlyTags -contains $tag) { $state[$h] = @{ t = $now; st = 'logged' }; Write-Log "기록만 [$tag] $base : $line"; continue }
+      if ($cfg.LogOnlyTags -contains $tag -or $tag -eq '받음') { $state[$h] = @{ t = $now; st = 'logged' }; Write-Log "기록만 [$tag] $base : $line"; continue }
 
       $ok = $true
-      foreach ($to in ($m.Groups[3].Value -split ',')) {
+      foreach ($to in ($toList -split ',')) {
         $agent = Resolve-Agent $to.Trim() $limits
         $prompt = ([string]$cfg.PromptTemplate).Replace('{inbox}', $base).Replace('{line}', $line.Trim())
         if (-not (Invoke-Agent $agent $prompt)) { $ok = $false }
