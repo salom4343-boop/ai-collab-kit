@@ -1,0 +1,22 @@
+{
+  "WatchFiles": [
+    "G:\\My Drive\\00_AI공용\\받은함_PC공용.md",
+    "G:\\My Drive\\00_AI공용\\보낸함_브리핑AI.md"
+  ],
+  "IntervalSec": 30,
+  "StateFile": "C:\\ai-collab\\state\\seen.json",
+  "LogDir": "C:\\ai-collab\\logs",
+  "LimitsFile": "G:\\My Drive\\00_AI공용\\LIMITS_STATUS.md",
+  "MaxInboxBytes": 3072,
+  "RetentionDays": 90,
+  "IgnoreOlderThanDays": 7,
+  "LogOnlyTags": ["공유"],
+  "PromptTemplate": "{inbox}에 새 줄이 왔다: {line} — 처리하고, 요청이면 보낸이 받은함에 [결과] 한 줄(경로만)로 회신해.",
+  "DefaultAgent": "실행팀장",
+  "NotifyAgent": null,
+  "Agents": {
+    "개발AI":   { "Command": "codex.cmd",  "Args": ["exec", "{prompt}"], "WorkDir": "C:\\work" },
+    "실행팀장": { "Command": "gemini.cmd", "Args": ["-p", "{prompt}"],   "WorkDir": "C:\\work" },
+    "판단팀장": { "Command": "claude.cmd", "Args": ["-p", "{prompt}"],   "WorkDir": "C:\\work" }
+  }
+}
